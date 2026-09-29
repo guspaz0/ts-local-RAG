@@ -80,10 +80,13 @@ Ambos servidores registran el mismo conjunto de herramientas:
 
 | Herramienta | Descripción |
 |-------------|-------------|
-| `create_embeddings` | Crea embeddings desde un PDF (`pdf_path`) o texto plano (`text`) y los almacena en la base de datos |
-| `query_embeddings` | Busca fragmentos semánticamente similares a una consulta, ordenados por similitud coseno |
-| `list_embeddings` | Lista todos los textos almacenados en el store |
-| `get_store_status` | Estado del store (tipo, listo, modelo cargado, total de embeddings) |
+| `create_embeddings` | Crea embeddings desde un PDF (`pdf_path`) o texto plano (`text`) y los almacena en la base de datos. Requiere el parámetro `catalog`: nombre de un catálogo existente o `new:<nombre>` para crear uno nuevo |
+| `query_embeddings` | Busca fragmentos semánticamente similares a una consulta, ordenados por similitud coseno. Opcionalmente restringible a un catálogo por nombre |
+| `list_embeddings` | Lista los textos almacenados, opcionalmente restringido a un catálogo por nombre |
+| `list_catalogs` | Lista todos los catálogos de embeddings con su número de embeddings y descripción |
+| `create_catalog` | Crea un nuevo catálogo de embeddings (o devuelve el existente si el nombre ya está en uso). Acepta descripción opcional |
+| `delete_catalog` | Elimina un catálogo y todos sus embeddings (en cascada) |
+| `get_store_status` | Estado del store: tipo, listo, modelo cargado, total de embeddings y lista de catálogos |
 
 En el servidor stdio, si el modelo de embeddings no se puede cargar, `search_embeddings` degrada a coincidencia por texto.
 

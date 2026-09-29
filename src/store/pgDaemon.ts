@@ -373,10 +373,52 @@ export class PostgresDaemon {
     }
   }
 
+  /**
+   * PIDs that must never be killed: this process and all of its ancestors.
+   */
+  #pidAndAncestors(): Set<number> {
+    const pids = new Set<number>();
+    let pid: number | undefined = process.pid;
+    while (pid && pid > 1 && !pids.has(pid)) {
+      pids.add(pid);
+      try {
+        const out = execSync(`ps -o ppid= -p ${pid}`, { stdio: ["ignore", "pipe", "ignore"] });
+        pid = parseInt(out.toString().trim(), 10);
+      } catch {
+        break;
+      }
+    }
+    return pids;
+  }
+
+  /**
+   * Kill a leftover PostgreSQL server from a previous crashed run that is
+   * still holding the port.
+   *
+   * Only sockets in the LISTEN state are considered, and this process plus its
+   * ancestors are always skipped. A plain `lsof -ti:<port>` also matches
+   * *client* sockets whose foreign port is <port>, so when a server was already
+   * running on the port but refused our connection (wrong password, wrong role),
+   * the app matched its own leftover socket and sent SIGTERM to itself while
+   * starting the embedded daemon.
+   */
   #killProcessOnPort(port: number): void {
+    const protectedPids = this.#pidAndAncestors();
+    let pids: number[] = [];
     try {
-      execSync(`lsof -ti:${port} | xargs kill 2>/dev/null; true`);
+      const out = execSync(`lsof -tiTCP:${port} -sTCP:LISTEN 2>/dev/null || true`, {
+        encoding: "utf8",
+      });
+      pids = out
+        .split("\n")
+        .map((line) => parseInt(line.trim(), 10))
+        .filter((pid) => Number.isInteger(pid) && !protectedPids.has(pid));
     } catch { /* no process to kill */ }
+    for (const pid of pids) {
+      try {
+        process.kill(pid, "SIGTERM");
+      } catch { /* already gone */ }
+    }
   }
 
   /**

@@ -80,10 +80,13 @@ Both servers register the same set of tools:
 
 | Tool | Description |
 |------|-------------|
-| `create_embeddings` | Creates embeddings from a PDF (`pdf_path`) or plain text (`text`) and stores them in the database |
-| `query_embeddings` | Finds chunks semantically similar to a query, ranked by cosine similarity |
-| `list_embeddings` | Lists all texts stored in the store |
-| `get_store_status` | Store status (type, ready, model loaded, total embeddings) |
+| `create_embeddings` | Creates embeddings from a PDF (`pdf_path`) or plain text (`text`) and stores them in the database. Requires the `catalog` parameter: an existing catalog name or `new:<name>` to create a new one |
+| `query_embeddings` | Finds chunks semantically similar to a query, ranked by cosine similarity. Optionally restrictable to a single catalog by name |
+| `list_embeddings` | Lists stored texts, optionally restricted to a single catalog by name |
+| `list_catalogs` | Lists all embedding catalogs with their embedding counts and descriptions |
+| `create_catalog` | Creates a new embedding catalog (or returns the existing one if the name is already taken). Accepts an optional description |
+| `delete_catalog` | Deletes a catalog and all embeddings stored in it (cascading) |
+| `get_store_status` | Store status: type, ready, model loaded, total embeddings, and catalog list |
 
 In the stdio server, if the embedding model cannot be loaded, `search_embeddings` degrades to text-based matching.
 

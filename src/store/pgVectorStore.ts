@@ -171,8 +171,8 @@ export class PgVectorStore implements EmbeddingStore {
 
           // Skip if this exact chunk already exists in the target catalog
           const existing = await client.query(
-            `SELECT 1 FROM ${this.tableName}
-              WHERE text = $1 AND catalog_id IS ${catalogId ? '= $2' : 'NULL'}`,
+              `SELECT 1 FROM ${this.tableName}
+              WHERE text = $1 AND catalog_id ${catalogId ? '= $2' : 'IS NULL'}`,
             catalogId ? [text, catalogId] : [text],
           );
           if (existing.rows.length > 0) {
@@ -289,9 +289,11 @@ export class PgVectorStore implements EmbeddingStore {
         const catalogClause = catalogId ? "WHERE catalog_id = $3" : "";
         const params = catalogId ? [vectorString, limit, catalogId] : [vectorString, limit];
 
-        // Query using cosine similarity (<-> operator)
+        // Query using cosine similarity. In pgvector, <=> is cosine DISTANCE
+        // and <-> is L2 distance; the embeddings_vector_idx index is built with
+        // vector_cosine_ops, so <=> is the correct (and index-usable) operator.
         const result = await client.query(
-          `SELECT text, 1 - (embedding <-> $1::vector) as similarity
+          `SELECT text, 1 - (embedding <=> $1::vector) as similarity
              FROM ${this.tableName}
              ${catalogClause}
              ORDER BY similarity DESC

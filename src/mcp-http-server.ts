@@ -124,7 +124,8 @@ function createServer(): McpServer {
     title: "Create and store embeddings",
     description:
       "Create embeddings from a PDF file or raw text and store them in the local pgvector database. " +
-      "Provide either pdf_path or text (not both).",
+      "Provide either pdf_path or text (not both). " +
+      "The catalog parameter is required: use an existing catalog name or the string 'new:<name>' to create a new one.",
     inputSchema: {
       source: z.enum(["pdf", "text"]).describe("Where the content comes from"),
       pdf_path: z
@@ -142,14 +143,40 @@ function createServer(): McpServer {
         .max(4096)
         .default(1024)
         .describe("Maximum characters per chunk"),
+      catalog: z
+        .string()
+        .describe(
+          "Catalog name to store embeddings in, or 'new:<name>' to create a new catalog first",
+        ),
     },
   },
   async (args) => {
-    const { source, pdf_path, text, max_chunk_size } = args;
+    const { source, pdf_path, text, max_chunk_size, catalog } = args;
     return enqueue(async () => {
       await ensureInitialized();
       const ctx = embeddingContext!;
       const st = store!;
+
+      if (!catalog || catalog.trim().length === 0) {
+        throw new Error("catalog is required");
+      }
+
+      let catalogId: string;
+      let catalogName: string;
+      if (catalog.startsWith("new:")) {
+        const newName = catalog.slice(4).trim();
+        if (!newName) throw new Error("New catalog name cannot be empty");
+        const created = await st.catalogStore.createCatalog(newName);
+        catalogId = created.id;
+        catalogName = created.name;
+      } else {
+        const found = await st.catalogStore.getCatalog(catalog);
+        if (!found) {
+          throw new Error(`Catalog "${catalog}" not found. Use 'new:<name>' to create it.`);
+        }
+        catalogId = found.id;
+        catalogName = found.name;
+      }
 
       let chunks: string[];
       let sourceName: string;
